@@ -5,7 +5,6 @@ import {
   ActivityLog,
   AdminMetrics,
   AdminSettingsData,
-  AdminStatusResponse
 } from '../types';
 import { getAdminApiToken } from './adminSession';
 
@@ -68,20 +67,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
 export const api = {
   auth: {
-    checkAdminStatus: () =>
-      request<AdminStatusResponse>('/auth/admin-status'),
-    verifyAdminPassword: (password: string) =>
-      request<{ success: boolean; token?: string; message?: string; error?: string; locked?: boolean; remainingMs?: number; attemptsRemaining?: number }>('/auth/admin-verify', {
-        method: 'POST',
-        body: JSON.stringify({ password }),
-      }),
     checkAdminSession: () =>
       request<{ success: boolean; valid: boolean }>('/auth/admin-session'),
-    changeAdminPassword: (payload: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
-      request<{ success: boolean; message: string }>('/auth/admin-change-password', {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      }),
   },
 
   members: {
@@ -96,6 +83,17 @@ export const api = {
           totalMembers: number;
         };
       }>('/members'),
+    getAllAdmin: () =>
+      request<{
+        success: boolean;
+        data: {
+          guru: Member[];
+          siswa: Member[];
+          totalGuru: number;
+          totalSiswa: number;
+          totalMembers: number;
+        };
+      }>('/members/admin'),
     getById: (id: number | string) =>
       request<{ success: boolean; data: Member }>(`/members/${id}`),
     create: (payload: Partial<Member> & {
@@ -125,23 +123,6 @@ export const api = {
     delete: (id: number | string) =>
       request<{ success: boolean; message: string }>(`/members/${id}`, {
         method: 'DELETE',
-      }),
-  },
-
-  rollingStudents: {
-    getAll: () =>
-      request<{ success: boolean; data: Array<{ id: string; number: number; full_name: string; nickname: string; is_active: boolean; member_id: number | null }> }>('/rolling/students'),
-    create: (payload: { memberId: number; number: number; fullName: string; nickname: string; isActive: boolean }) =>
-      request<{ success: boolean; data: { id: string; number: number; full_name: string; nickname: string; is_active: boolean; member_id: number | null } }>('/rolling/students', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    remove: (id: string) =>
-      request<{ success: boolean }>(`/rolling/students/${id}`, { method: 'DELETE' }),
-    update: (id: string, payload: { fullName?: string; nickname?: string; isActive?: boolean }) =>
-      request<{ success: boolean; data: { id: string; number: number; full_name: string; nickname: string; is_active: boolean; member_id: number | null } }>(`/rolling/students/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
       }),
   },
 
@@ -182,6 +163,27 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(payload),
       }),
+    saveWithUploads: (
+      id: number | string | null,
+      payload: {
+        title: string;
+        eventIdentity: string;
+        category?: string;
+        description: string;
+        photos: string[];
+        eventDate: string;
+        dokumentator?: string;
+      },
+      files: File[],
+    ) => {
+      const formData = new FormData();
+      formData.append('metadata', JSON.stringify(payload));
+      files.forEach((file) => formData.append('images', file));
+      return request<{ success: boolean; message: string; data: GalleryItem }>(
+        id ? `/gallery/${id}/with-uploads` : '/gallery/with-uploads',
+        { method: id ? 'PUT' : 'POST', body: formData },
+      );
+    },
     delete: (id: number | string) =>
       request<{ success: boolean; message: string }>(`/gallery/${id}`, {
         method: 'DELETE',

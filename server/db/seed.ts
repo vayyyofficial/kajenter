@@ -56,43 +56,32 @@ export async function seedDatabase() {
   if (memberCount === 0) {
     console.log('🌱 Seeding members (1 Guru & 20 Siswa)...');
 
-    // Default 1 Guru (Pak Budi Santoso per Requirement #22)
+    // Synthetic local-development teacher profile. Never seed real student data.
     query.run(
       `INSERT INTO members (attendance_number, full_name, nickname, birth_place, birth_date, email, role, member_type, photo_number, phone, created_at, updated_at)
        VALUES (NULL, ?, ?, ?, ?, ?, ?, 'guru', 'guru_01', ?, ?, ?)`,
-      'Budi Santoso, S.Kom., M.T.',
-      'Pak Budi',
-      'Surabaya',
-      '1985-05-12',
-      'budi.santoso@tkj.sch.id',
+      'Guru Contoh',
+      'Guru',
+      'Kota Contoh',
+      '1990-01-01',
+      'guru@example.invalid',
       'Wali Kelas',
-      '+628123456701',
+      '+620000000000',
       now,
       now
     );
 
-    // 20 Siswa (Absen 01 - 20 per Requirement #23 & #24)
+    // Synthetic roster used only to demonstrate the local development UI.
     const students = [
-      { no: 1, name: 'Ahmad Fairuzzi', nick: 'Fairuz', place: 'Surabaya', date: '2008-01-14', email: 'ketua@tkj.sch.id', role: 'Ketua Kelas' },
-      { no: 2, name: 'Alya Salsabila', nick: 'Alya', place: 'Gresik', date: '2008-03-22', email: 'alya.salsa@tkj.sch.id', role: 'Wakil Ketua' },
-      { no: 3, name: 'Bayu Pratama', nick: 'Bayu', place: 'Sidoarjo', date: '2008-04-10', email: 'sekretaris@tkj.sch.id', role: 'Sekretaris' },
-      { no: 4, name: 'Citra Dewi Maharani', nick: 'Citra', place: 'Surabaya', date: '2008-02-18', email: 'bendahara@tkj.sch.id', role: 'Bendahara' },
-      { no: 5, name: 'Danendra Arya', nick: 'Danen', place: 'Malang', date: '2008-05-05', email: 'danendra@tkj.sch.id', role: 'Siswa' },
-      { no: 6, name: 'Dinda Ayu Kirana', nick: 'Dinda', place: 'Mojokerto', date: '2008-06-12', email: 'dinda.ayu@tkj.sch.id', role: 'Siswa' },
-      { no: 7, name: 'Farhan Maulana', nick: 'Farhan', place: 'Surabaya', date: '2008-07-29', email: 'farhan.m@tkj.sch.id', role: 'Siswa' },
-      { no: 8, name: 'Ghaitsa Zahira', nick: 'Ghaitsa', place: 'Pasuruan', date: '2008-08-15', email: 'ghaitsa.z@tkj.sch.id', role: 'Siswa' },
-      { no: 9, name: 'Haikal Rahman', nick: 'Haikal', place: 'Surabaya', date: '2008-09-03', email: 'haikal.r@tkj.sch.id', role: 'Siswa' },
-      { no: 10, name: 'Intan Permata', nick: 'Intan', place: 'Sidoarjo', date: '2008-10-21', email: 'intan.p@tkj.sch.id', role: 'Siswa' },
-      { no: 11, name: 'Jonathan Kevin', nick: 'Kevin', place: 'Surabaya', date: '2008-11-11', email: 'jonathan.k@tkj.sch.id', role: 'Siswa' },
-      { no: 12, name: 'Kayla Putri', nick: 'Kayla', place: 'Gresik', date: '2008-12-04', email: 'kayla.p@tkj.sch.id', role: 'Siswa' },
-      { no: 13, name: 'Luqman Hakim', nick: 'Luqman', place: 'Surabaya', date: '2008-01-30', email: 'luqman.h@tkj.sch.id', role: 'Siswa' },
-      { no: 14, name: 'Michelle Angeline', nick: 'Michelle', place: 'Surabaya', date: '2008-02-14', email: 'michelle.a@tkj.sch.id', role: 'Siswa' },
-      { no: 15, name: 'Naufal Rizky', nick: 'Naufal', place: 'Lamongan', date: '2008-03-09', email: 'naufal.r@tkj.sch.id', role: 'Siswa' },
-      { no: 16, name: 'Olivia Febriana', nick: 'Olivia', place: 'Sidoarjo', date: '2008-04-27', email: 'olivia.f@tkj.sch.id', role: 'Siswa' },
-      { no: 17, name: 'Pandu Wijaya', nick: 'Pandu', place: 'Surabaya', date: '2008-05-19', email: 'pandu.w@tkj.sch.id', role: 'Siswa' },
-      { no: 18, name: 'Rania Azzahra', nick: 'Rania', place: 'Malang', date: '2008-06-25', email: 'rania.a@tkj.sch.id', role: 'Siswa' },
-      { no: 19, name: 'Satria Bagus', nick: 'Satria', place: 'Surabaya', date: '2008-07-08', email: 'satria.b@tkj.sch.id', role: 'Siswa' },
-      { no: 20, name: 'Tiara Maharani', nick: 'Tiara', place: 'Gresik', date: '2008-08-31', email: 'tiara.m@tkj.sch.id', role: 'Siswa' },
+      { no: 1, name: 'Siswa Contoh 01', nick: 'Contoh 01', place: 'Kota Contoh', date: '2008-01-01', email: 'siswa01@example.invalid', role: 'Ketua Kelas' },
+      { no: 2, name: 'Siswa Contoh 02', nick: 'Contoh 02', place: 'Kota Contoh', date: '2008-01-02', email: 'siswa02@example.invalid', role: 'Wakil Ketua' },
+      { no: 3, name: 'Siswa Contoh 03', nick: 'Contoh 03', place: 'Kota Contoh', date: '2008-01-03', email: 'siswa03@example.invalid', role: 'Sekretaris' },
+      { no: 4, name: 'Siswa Contoh 04', nick: 'Contoh 04', place: 'Kota Contoh', date: '2008-01-04', email: 'siswa04@example.invalid', role: 'Bendahara' },
+      ...Array.from({ length: 16 }, (_, index) => {
+        const no = index + 5;
+        const suffix = String(no).padStart(2, '0');
+        return { no, name: `Siswa Contoh ${suffix}`, nick: `Contoh ${suffix}`, place: 'Kota Contoh', date: `2008-01-${suffix}`, email: `siswa${suffix}@example.invalid`, role: 'Siswa' };
+      }),
     ];
 
     for (const s of students) {
@@ -127,7 +116,7 @@ export async function seedDatabase() {
         desc: 'Sesi praktikum cabling UTP Cat6, patch panel punch down, dan instalasi switch Cisco Catalyst 2960 di rack server kelas X ICP TKJ.',
         img: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&q=80',
         date: '2026-09-28',
-        author: 'Ahmad Fairuzzi',
+        author: 'Siswa Contoh 01',
       },
       {
         title: 'Kunjungan Industri & Eksplorasi Data Center Tier-3',
@@ -136,7 +125,7 @@ export async function seedDatabase() {
         desc: 'Siswa kelas X ICP TKJ melihat secara langsung operasional server cloud, cooling system precision air conditioning, dan redundancy power supply UPS.',
         img: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=1200&q=80',
         date: '2026-09-15',
-        author: 'Budi Santoso',
+        author: 'Guru Contoh',
       },
       {
         title: 'Workshop Cyber Security & Ethical Hacking',
@@ -145,7 +134,7 @@ export async function seedDatabase() {
         desc: 'Pelatihan dasar penetration testing, network sniffing Wireshark, dan kesadaran pertahanan terhadap serangan phishing dan brute force.',
         img: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=1200&q=80',
         date: '2026-10-02',
-        author: 'Bayu Pratama',
+        author: 'Siswa Contoh 03',
       },
       {
         title: 'Class Meeting & E-Sports Valorant Championship',
@@ -154,16 +143,16 @@ export async function seedDatabase() {
         desc: 'Keseruan kekompakan tim X ICP TKJ dalam turnamen e-sports antar kelas kejuruan, meraih juara 1 se-sekolah.',
         img: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=1200&q=80',
         date: '2026-10-08',
-        author: 'Citra Dewi',
+        author: 'Siswa Contoh 04',
       },
       {
         title: 'Peringatan Hari Guru & Apresiasi Wali Kelas',
         event: 'Apresiasi Guru',
         category: 'Dokumentasi',
-        desc: 'Momen penuh kehangatan saat seluruh siswa X ICP TKJ memberikan cinderamata dan kue ucapan terima kasih kepada Bapak Budi Santoso.',
+        desc: 'Contoh dokumentasi apresiasi siswa kepada wali kelas.',
         img: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1200&q=80',
         date: '2026-10-10',
-        author: 'Alya Salsabila',
+        author: 'Siswa Contoh 02',
       },
       {
         title: 'Karantina Persiapan Sertifikasi Mikrotik MTCNA',
@@ -172,7 +161,7 @@ export async function seedDatabase() {
         desc: 'Simulasi lab intensif pengenalan RouterOS, firewall filtering, NAT masquerade, dan bandwidth management queue tree.',
         img: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&q=80',
         date: '2026-10-12',
-        author: 'Budi Santoso',
+        author: 'Guru Contoh',
       },
     ];
 

@@ -37,7 +37,8 @@ export const AdminGallery: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<GalleryItem | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<Record<string, File>>({});
   const [isCustomDokumentator, setIsCustomDokumentator] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -90,39 +91,48 @@ export const AdminGallery: React.FC = () => {
     fetchMembers();
   });
 
-  // Multiple File Upload Handler
-  const handleMultipleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const clearPendingFiles = () => {
+    Object.keys(pendingFiles).forEach((url) => URL.revokeObjectURL(url));
+    setPendingFiles({});
+  };
+
+  const closeGalleryModal = (force = false) => {
+    if (isSaving && !force) return;
+    clearPendingFiles();
+    setIsModalOpen(false);
+  };
+
+  // Keep new files local until metadata is ready to save in the same API request.
+  const handleMultipleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     const fileList = Array.from(files);
 
-    // Validate size (max 10MB each)
+    if (fileList.length + formData.photos.length > 20) {
+      addToast('error', 'Maksimal 20 foto per kegiatan.');
+      e.target.value = '';
+      return;
+    }
+
     for (const f of fileList) {
       if (f.size > 10 * 1024 * 1024) {
         addToast('error', `File ${f.name} melebihi batas 10MB.`);
+        e.target.value = '';
+        return;
+      }
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(f.type.toLowerCase())) {
+        addToast('error', `Format file ${f.name} tidak didukung.`);
+        e.target.value = '';
         return;
       }
     }
 
-    try {
-      setIsUploading(true);
-      const res = await api.upload.images(fileList);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const newUrls = res.data.map((d) => d.url);
-        setFormData((prev) => ({
-          ...prev,
-          photos: [...prev.photos, ...newUrls],
-        }));
-        addToast('success', `${newUrls.length} file foto berhasil diunggah ke persistent storage.`);
-      }
-    } catch (err: any) {
-      addToast('error', err.message || 'Gagal mengunggah file foto.');
-    } finally {
-      setIsUploading(false);
-      // Reset input value so same files can be re-selected if needed
-      e.target.value = '';
-    }
+    const pending = fileList.map((file) => [URL.createObjectURL(file), file] as const);
+    setPendingFiles((previous) => ({ ...previous, ...Object.fromEntries(pending) }));
+    setFormData((previous) => ({ ...previous, photos: [...previous.photos, ...pending.map(([url]) => url)] }));
+    addToast('info', 'Foto dipilih. Foto dan metadata akan diunggah bersama saat disimpan.');
+    e.target.value = '';
   };
 
   const handleAddManualPhoto = () => {
@@ -141,6 +151,15 @@ export const AdminGallery: React.FC = () => {
   };
 
   const handleRemovePhoto = (index: number) => {
+    const removed = formData.photos[index];
+    if (pendingFiles[removed]) {
+      URL.revokeObjectURL(removed);
+      setPendingFiles((previous) => {
+        const next = { ...previous };
+        delete next[removed];
+        return next;
+      });
+    }
     setFormData((prev) => {
       const next = prev.photos.filter((_, i) => i !== index);
       return { ...prev, photos: next };
@@ -169,6 +188,7 @@ export const AdminGallery: React.FC = () => {
   };
 
   const handleOpenAdd = () => {
+    clearPendingFiles();
     setEditingItem(null);
     setIsCustomDokumentator(false);
 
@@ -192,6 +212,7 @@ export const AdminGallery: React.FC = () => {
   };
 
   const handleOpenEdit = (item: GalleryItem) => {
+    clearPendingFiles();
     setEditingItem(item);
 
     const docName = item.dokumentator || item.created_by || '';
@@ -221,8 +242,16 @@ export const AdminGallery: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
 
-    const cleanPhotos = formData.photos.map((p) => p.trim()).filter(Boolean);
+    const files: File[] = [];
+    const cleanPhotos = formData.photos.map((photo) => {
+      const file = pendingFiles[photo];
+      if (!file) return photo.trim();
+      const index = files.length;
+      files.push(file);
+      return `__UPLOAD_${index}__`;
+    }).filter(Boolean);
 
     if (cleanPhotos.length === 0) {
       addToast('error', 'Setidaknya harus ada satu foto dokumentasi dalam kegiatan ini.');
@@ -234,6 +263,7 @@ export const AdminGallery: React.FC = () => {
       return;
     }
 
+    setIsSaving(true);
     try {
       const payload = {
         title: formData.title.trim(),
@@ -246,7 +276,10 @@ export const AdminGallery: React.FC = () => {
         eventDate: formData.eventDate,
       };
 
-      if (editingItem) {
+      if (files.length) {
+        await api.gallery.saveWithUploads(editingItem?.id ?? null, payload, files);
+        addToast('success', editingItem ? 'Dokumentasi berhasil diperbarui.' : 'Dokumentasi baru berhasil ditambahkan.');
+      } else if (editingItem) {
         await api.gallery.update(editingItem.id, payload);
         addToast('success', 'Dokumentasi berhasil diperbarui.');
       } else {
@@ -255,10 +288,12 @@ export const AdminGallery: React.FC = () => {
       }
 
       dataCache.invalidate('gallery');
-      setIsModalOpen(false);
+      closeGalleryModal(true);
       fetchGallery();
     } catch (err: any) {
       addToast('error', err.message || 'Gagal menyimpan dokumentasi.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -430,7 +465,7 @@ export const AdminGallery: React.FC = () => {
       {/* Modal Add/Edit */}
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={closeGalleryModal}
         title={editingItem ? (language === 'en' ? 'Edit Activity Documentation' : 'Edit Dokumentasi Kegiatan') : (language === 'en' ? 'Add Activity Documentation' : 'Tambah Dokumentasi Baru')}
         size="lg"
       >
@@ -604,22 +639,22 @@ export const AdminGallery: React.FC = () => {
                 <label
                   className="btn btn-primary btn-sm"
                   style={{
-                    cursor: isUploading ? 'not-allowed' : 'pointer',
+                    cursor: isSaving ? 'not-allowed' : 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
                     margin: 0,
                   }}
                 >
-                  {isUploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-                  <span>{isUploading ? t.common.loading : (language === 'en' ? '+ Upload Photos from Device' : '+ Unggah Foto dari Perangkat')}</span>
+                  {isSaving ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                  <span>{isSaving ? t.common.loading : (language === 'en' ? '+ Upload Photos from Device' : '+ Unggah Foto dari Perangkat')}</span>
                   <input
                     type="file"
                     multiple
                     accept="image/jpeg,image/png,image/webp,image/gif"
                     onChange={handleMultipleFileUpload}
                     style={{ display: 'none' }}
-                    disabled={isUploading}
+                    disabled={isSaving}
                   />
                 </label>
 
@@ -749,6 +784,7 @@ export const AdminGallery: React.FC = () => {
                         <input
                           type="text"
                           value={photoUrl}
+                          readOnly={Boolean(pendingFiles[photoUrl])}
                           onChange={(e) => handlePhotoUrlChange(idx, e.target.value)}
                           className="form-input"
                           style={{ height: '36px', fontSize: '0.8125rem' }}
@@ -835,10 +871,11 @@ export const AdminGallery: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1rem' }}>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="btn btn-secondary">
+            <button type="button" onClick={() => closeGalleryModal()} className="btn btn-secondary" disabled={isSaving}>
               {t.common.cancel}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isUploading}>
+            <button type="submit" className="btn btn-primary" disabled={isSaving}>
+              {isSaving && <Loader2 size={15} className="animate-spin" />}
               {editingItem
                 ? (language === 'en' ? 'Save Changes' : 'Simpan Perubahan')
                 : (language === 'en' ? 'Publish Documentation' : 'Publikasikan Dokumentasi')}

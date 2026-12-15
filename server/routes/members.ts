@@ -2,17 +2,26 @@ import { Router } from 'express';
 import { dbService } from '../db/index.js';
 import { requireAdmin, recordAuditLog } from '../middleware/auth.js';
 import { broadcastSync } from '../sync.js';
+import { toPublicMember, toPublicMemberList } from '../services/publicMember.js';
 
+type MembersRouteDependencies = {
+  members: typeof dbService.members;
+  requireAdmin: typeof requireAdmin;
+};
+
+export function createMembersRouter(overrides: Partial<MembersRouteDependencies> = {}) {
 const router = Router();
+const membersDb = overrides.members || dbService.members;
+const authorizeAdmin = overrides.requireAdmin || requireAdmin;
 
-// 1. GET /api/members (Public)
-// Returns separated guru and siswa lists (Requirement #22 & #23)
+// Public roster DTO keeps private contact and birth data on the admin API only.
+// 1. GET /api/members (Public, whitelisted fields only)
 router.get('/', async (_req, res): Promise<void> => {
   try {
-    const data = await dbService.members.getAll();
+    const data = await membersDb.getPublicAll();
     res.json({
       success: true,
-      data,
+      data: toPublicMemberList(data),
     });
   } catch (err: any) {
     console.error('Get members error:', err);
@@ -20,15 +29,26 @@ router.get('/', async (_req, res): Promise<void> => {
   }
 });
 
-// 2. GET /api/members/:id (Public)
+// Full member directory for the authenticated admin panel.
+router.get('/admin', authorizeAdmin, async (_req, res): Promise<void> => {
+  try {
+    const data = await membersDb.getAll();
+    res.json({ success: true, data });
+  } catch (err: any) {
+    console.error('Get admin members error:', err);
+    res.status(500).json({ success: false, error: 'Gagal memuat data anggota.' });
+  }
+});
+
+// 2. GET /api/members/:id (Public, whitelisted fields only)
 router.get('/:id', async (req, res): Promise<void> => {
   try {
-    const member = await dbService.members.getById(req.params.id);
+    const member = await membersDb.getPublicById(req.params.id);
     if (!member) {
       res.status(404).json({ success: false, error: 'Anggota tidak ditemukan.' });
       return;
     }
-    res.json({ success: true, data: member });
+    res.json({ success: true, data: toPublicMember(member) });
   } catch (err: any) {
     console.error('Get member by ID error:', err);
     res.status(500).json({ success: false, error: 'Gagal memuat detail anggota.' });
@@ -36,7 +56,7 @@ router.get('/:id', async (req, res): Promise<void> => {
 });
 
 // 3. POST /api/members (Admin or Developer)
-router.post('/', requireAdmin, async (req: any, res): Promise<void> => {
+router.post('/', authorizeAdmin, async (req: any, res): Promise<void> => {
   try {
     const {
       fullName,
@@ -68,7 +88,7 @@ router.post('/', requireAdmin, async (req: any, res): Promise<void> => {
       photoNumber = customPhotoNumber?.trim() || String(attNum).padStart(2, '0');
 
       // Check unique attendance number for siswa
-      const isDuplicate = await dbService.members.checkDuplicateAttendance(attNum);
+      const isDuplicate = await membersDb.checkDuplicateAttendance(attNum);
       if (isDuplicate) {
         res.status(400).json({
           success: false,
@@ -84,7 +104,7 @@ router.post('/', requireAdmin, async (req: any, res): Promise<void> => {
     const finalBirthPlace = birthPlace?.trim() || 'Malang';
     const finalEmail = email?.trim() || '';
 
-    const created = await dbService.members.create({
+    const created = await membersDb.create({
       attendanceNumber: attNum,
       fullName: fullName.trim(),
       nickname: nickname?.trim() || null,
@@ -128,10 +148,10 @@ router.post('/', requireAdmin, async (req: any, res): Promise<void> => {
 });
 
 // 4. PUT /api/members/:id (Admin or Developer)
-router.put('/:id', requireAdmin, async (req: any, res): Promise<void> => {
+router.put('/:id', authorizeAdmin, async (req: any, res): Promise<void> => {
   try {
     const memberId = req.params.id;
-    const existing = await dbService.members.getById(memberId);
+    const existing = await membersDb.getById(memberId);
     if (!existing) {
       res.status(404).json({ success: false, error: 'Anggota tidak ditemukan.' });
       return;
@@ -157,7 +177,7 @@ router.put('/:id', requireAdmin, async (req: any, res): Promise<void> => {
       if (attendanceNumber !== undefined) {
         attNum = parseInt(attendanceNumber, 10);
         // Check unique attendance number excluding self
-        const isDuplicate = await dbService.members.checkDuplicateAttendance(attNum, memberId);
+        const isDuplicate = await membersDb.checkDuplicateAttendance(attNum, memberId);
         if (isDuplicate) {
           res.status(400).json({
             success: false,
@@ -176,7 +196,7 @@ router.put('/:id', requireAdmin, async (req: any, res): Promise<void> => {
       }
     }
 
-    const updated = await dbService.members.update(memberId, {
+    const updated = await membersDb.update(memberId, {
       fullName: fullName !== undefined ? fullName.trim() : existing.full_name,
       nickname: nickname !== undefined ? nickname?.trim() : existing.nickname,
       birthPlace: birthPlace !== undefined ? birthPlace?.trim() : existing.birth_place,
@@ -208,9 +228,9 @@ router.put('/:id', requireAdmin, async (req: any, res): Promise<void> => {
 });
 
 // 5. DELETE /api/members/:id (Admin or Developer)
-router.delete('/:id', requireAdmin, async (req: any, res): Promise<void> => {
+router.delete('/:id', authorizeAdmin, async (req: any, res): Promise<void> => {
   try {
-    const deleted = await dbService.members.delete(req.params.id);
+    const deleted = await membersDb.delete(req.params.id);
 
     const actor = req.admin ? 'Admin' : (req.memberUser?.email || 'Developer');
     recordAuditLog(
@@ -230,4 +250,8 @@ router.delete('/:id', requireAdmin, async (req: any, res): Promise<void> => {
   }
 });
 
+return router;
+}
+
+const router = createMembersRouter();
 export default router;

@@ -40,7 +40,7 @@ export const AdminMembers: React.FC = () => {
   const fetchMembers = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.members.getAll();
+      const res = await api.members.getAllAdmin();
       if (res.success) {
         setGuruList(res.data.guru);
         setSiswaList(res.data.siswa);

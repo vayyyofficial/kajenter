@@ -19,15 +19,8 @@ const ContactPage = React.lazy(() =>
 const AdminPage = React.lazy(() =>
   import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })),
 );
-const RollingSeatPage = React.lazy(() =>
-  import("./pages/RollingSeatPage").then((m) => ({
-    default: m.RollingSeatPage,
-  })),
-);
-const RollingKelompokPage = React.lazy(() =>
-  import("./pages/RollingKelompokPage").then((m) => ({
-    default: m.RollingKelompokPage,
-  })),
+const AdminResetPasswordPage = React.lazy(() =>
+  import("./pages/AdminResetPasswordPage").then((m) => ({ default: m.AdminResetPasswordPage })),
 );
 const NotFoundPage = React.lazy(() =>
   import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
@@ -35,21 +28,10 @@ const NotFoundPage = React.lazy(() =>
 
 import "./styles/index.css";
 import "./styles/components.css";
-import "./styles/seating.css";
 
 export interface ResolvedRoute {
   id: string;
   path: string;
-  adminSection?: "website" | "rolling";
-}
-
-function canonicalizeAdminPath(pathname: string): void {
-  if (typeof window === "undefined") return;
-  const clean = pathname.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "").toLowerCase();
-  if (clean === "rolling-admin" || clean.startsWith("rolling-admin/")) {
-    const search = window.location.search || "";
-    window.history.replaceState(null, "", `/admin/rolling${search}`);
-  }
 }
 
 export function parsePath(pathname: string): ResolvedRoute {
@@ -70,33 +52,14 @@ export function parsePath(pathname: string): ResolvedRoute {
   if (clean === "contact") {
     return { id: "contact", path: "/contact" };
   }
-  if (clean === "admin/login") {
-    return { id: "admin", path: "/admin", adminSection: "website" };
+  if (clean === "admin/reset-password") {
+    return { id: "admin-reset-password", path: "/admin/reset-password" };
   }
-  if (
-    clean === "admin/rolling" ||
-    clean.startsWith("admin/rolling/") ||
-    clean === "rolling-admin" ||
-    clean.startsWith("rolling-admin/")
-  ) {
-    return { id: "admin", path: "/admin/rolling", adminSection: "rolling" };
+  if (clean === "admin/login") {
+    return { id: "admin", path: "/admin" };
   }
   if (clean === "admin" || clean.startsWith("admin/")) {
-    return { id: "admin", path: "/admin", adminSection: "website" };
-  }
-  if (
-    clean === "rolling-seat" ||
-    clean === "denah-duduk" ||
-    clean === "denah"
-  ) {
-    return { id: "rolling-seat", path: "/rolling-seat" };
-  }
-  if (
-    clean === "rolling-kelompok" ||
-    clean === "acak-kelompok" ||
-    clean === "kelompok"
-  ) {
-    return { id: "rolling-kelompok", path: "/rolling-kelompok" };
+    return { id: "admin", path: "/admin" };
   }
 
   return { id: "notfound", path: pathname };
@@ -112,9 +75,6 @@ function getInitialPath(): string {
       anggota: "/anggota",
       contact: "/contact",
       admin: "/admin",
-      "rolling-seat": "/rolling-seat",
-      "rolling-kelompok": "/rolling-kelompok",
-      "rolling-admin": "/admin/rolling",
     };
     if (hashMap[hashClean]) {
       const target = hashMap[hashClean];
@@ -123,10 +83,6 @@ function getInitialPath(): string {
     }
   }
   const path = window.location.pathname || "/beranda";
-  canonicalizeAdminPath(path);
-  if (path.replace(/^\/+|\/+$/g, "").toLowerCase().startsWith("rolling-admin")) {
-    return "/admin/rolling";
-  }
   return path;
 }
 
@@ -149,7 +105,6 @@ export function AppContent() {
       : `/${targetPathOrRoute}`;
 
     if (cleanTarget === "/") cleanTarget = "/beranda";
-    if (cleanTarget.startsWith("/rolling-admin")) cleanTarget = "/admin/rolling";
     if (cleanTarget === "/admin/login") cleanTarget = "/admin";
 
     if (window.location.pathname !== cleanTarget) {
@@ -162,14 +117,11 @@ export function AppContent() {
   const resolved = parsePath(currentPath);
   const { isAdmin, logout } = useAdmin();
 
-  useEffect(() => {
-    canonicalizeAdminPath(currentPath);
-  }, [currentPath]);
 
   // Leaving the admin area (any non-/admin route) ends the access session,
   // so coming back to /admin always asks for the password again.
   useEffect(() => {
-    if (resolved.id !== "admin" && isAdmin) logout();
+    if (!resolved.id.startsWith("admin") && isAdmin) logout();
   }, [resolved.id, isAdmin, logout]);
 
   return (
@@ -177,7 +129,7 @@ export function AppContent() {
       <Navbar currentRoute={resolved.id} onNavigate={navigateTo} />
 
       <main className="page-wrapper container">
-        <div key={resolved.id === "admin" ? `admin-${resolved.adminSection}` : resolved.id} className="page-enter">
+        <div key={resolved.id} className="page-enter">
           <React.Suspense
             fallback={
               <div
@@ -206,14 +158,10 @@ export function AppContent() {
             {resolved.id === "admin" && (
               <AdminPage
                 onNavigate={navigateTo}
-                section={resolved.adminSection || "website"}
               />
             )}
-            {resolved.id === "rolling-seat" && (
-              <RollingSeatPage onNavigate={navigateTo} />
-            )}
-            {resolved.id === "rolling-kelompok" && (
-              <RollingKelompokPage onNavigate={navigateTo} />
+            {resolved.id === "admin-reset-password" && (
+              <AdminResetPasswordPage onNavigate={navigateTo} />
             )}
             {resolved.id === "notfound" && (
               <NotFoundPage onNavigate={navigateTo} />
