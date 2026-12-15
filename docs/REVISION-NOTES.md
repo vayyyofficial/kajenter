@@ -1,31 +1,16 @@
-# Revision notes — backend and database deployment
+# Kajenter revision notes
 
-This branch layers backend and deployment work on the repository's latest frontend revisions.
+## Current local branch work
 
-## Implemented in this branch
+- Vercel-first build and routing configuration is present; Netlify function/config files have been removed.
+- Public member API responses use a whitelist, with admin reads separated behind server authorization.
+- Admin authentication has been migrated in source to Supabase Auth with backend token verification and an `ADMIN_EMAILS` allowlist.
+- Class Rolling pages, components, services, route, and support utilities have been removed from the active source tree.
+- Legacy Rolling migrations and original bootstrap SQL are preserved in `database/archive/` because live application status cannot be inferred from the empty Dashboard migration history.
+- Gallery upload now uses the configured existing Storage bucket and does not create buckets implicitly.
 
-- Removed the Express Class Portal and Story route modules; retired API paths return `410 Gone`.
-- Removed member-account auto-creation and default-password disclosure from the public member create endpoint. Members without an email are stored with an empty value rather than a fake portal email.
-- Removed production fallbacks for the Supabase service-role credentials and admin password. Production requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and a random `JWT_SECRET` of at least 32 characters.
-- Added a persistent five-failure / ten-minute admin lockout, password-change token invalidation, and an explicit environment-only bootstrap password.
-- Restricted CORS to explicitly configured origins; same-origin hosting does not need cross-origin access.
-- Added the Netlify Express function, SPA and API redirects, plus a Supabase two-project copy utility with a read-only default.
-- Added additive migrations to archive legacy portal/admin tables, restrict direct writes to website tables, and link Rolling UUID records to canonical members without deleting dependent IDs.
-- Removed committed frontend Supabase fallback values. Provide the public URL and publishable key through build-time variables.
+## External state and verification limits
 
-## Important scope limits
+No SQL migration, Production write, deployment, commit, or push was performed. The verified Supabase Production project still contains Rolling database objects; a restorable backup and staging environment were not available. Supabase Auth currently has no users, custom SMTP is disabled, and the Vercel Git page reports `Project Link not found`.
 
-- No query, SQL migration, or deploy was run against either live Supabase project or Netlify. Follow `docs/DEPLOY-GUIDE.md` and verify the preview before publishing.
-- Rolling retains its legacy public write policies until every mutation is moved behind authenticated backend endpoints.
-- Rolling UUID rows remain as compatibility records; they are not dropped because existing seating assignments reference them.
-- Public member reads include fields currently requested to remain visible. Review that data policy if the owner's preference changes.
-
-## Validation completed
-
-- `npm run build` — passed, including the added server type-check.
-- `npm run lint` — passed with 27 existing/style warnings and no errors.
-- Local SQLite/API smoke test — passed: 20 demo students seeded, admin login/session works, password change invalidates the old token, old member tokens are rejected for admin writes, retired endpoints return 410, and `/admin` deep-link fallback works.
-- Netlify function handler smoke test — `/api/health` returned 200 using placeholder environment values.
-- `node --check scripts/migrate-rolling-data.mjs` and `git diff --check` — passed.
-
-Not tested: SQL execution against PostgreSQL, copying either real Supabase project, the real Netlify site, or actual production data. Those checks require the owner to follow `docs/DEPLOY-GUIDE.md` in a preview deployment.
+See [`docs/DEPLOY-GUIDE.md`](DEPLOY-GUIDE.md) and [`database/README.md`](../database/README.md) for current blockers and next verification steps.

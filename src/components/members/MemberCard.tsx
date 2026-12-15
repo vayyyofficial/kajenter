@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, MapPin, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { Member } from '../../types';
 import { getMemberPhotoUrl, getDefaultAvatar } from '../../utils/avatar';
 import { useLanguage } from '../../context/LanguageContext';
@@ -124,36 +124,6 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, onClick }) => {
         </span>
       </div>
 
-      {/* Quick metadata */}
-      <div
-        style={{
-          marginTop: 'auto',
-          borderTop: '1px solid var(--border-color)',
-          paddingTop: '0.85rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.4rem',
-          fontSize: '0.78rem',
-          color: 'var(--text-muted)',
-          textAlign: 'left',
-        }}
-      >
-        {member.birth_place && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <MapPin size={13} color="var(--primary-600)" />
-            <span>{member.birth_place}</span>
-          </div>
-        )}
-
-        {member.email && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            <Mail size={13} color="var(--primary-600)" />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {member.email}
-            </span>
-          </div>
-        )}
-      </div>
     </div>
   );
 };

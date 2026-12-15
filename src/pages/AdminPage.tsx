@@ -9,11 +9,6 @@ import {
   Clock,
   LogOut,
   ArrowLeft,
-  Armchair,
-  Grid3x3,
-  History as HistoryIcon,
-  CalendarClock,
-  UserCheck,
 } from 'lucide-react';
 import { useAdmin } from '../context/AdminContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -29,19 +24,16 @@ import { AdminWebsiteSettings } from '../components/admin/AdminWebsiteSettings';
 import { AdminSecurity } from '../components/admin/AdminSecurity';
 import { AdminAuditLogs } from '../components/admin/AdminAuditLogs';
 import { AdminLoginPage } from './AdminLoginPage';
-import { RollingAdminPage } from './RollingAdminPage';
 
 interface AdminPageProps {
   onNavigate: (route: string) => void;
-  section?: 'website' | 'rolling';
 }
 
-export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, section = 'website' }) => {
+export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
   const { t } = useLanguage();
   const { isAdmin, logout } = useAdmin();
-  const [activeTab, setActiveTab] = useState<string>(section === 'rolling' ? 'rolling-overview' : 'overview');
+  const [activeTab, setActiveTab] = useState<string>('overview');
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
-  const isRollingTab = activeTab.startsWith('rolling-');
 
   const fetchMetrics = async () => {
     try {
@@ -53,10 +45,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, section = 'web
   };
 
   useEffect(() => {
-    if (isAdmin && !isRollingTab) {
+    if (isAdmin) {
       fetchMetrics();
     }
-  }, [isAdmin, activeTab, isRollingTab]);
+  }, [isAdmin, activeTab]);
 
   if (!isAdmin) {
     return (
@@ -75,12 +67,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, section = 'web
     { id: 'website', label: t.admin.tabWebsite, icon: Settings },
     { id: 'security', label: t.admin.tabSecurity, icon: ShieldCheck },
     { id: 'audit', label: t.admin.tabAudit, icon: Clock },
-    { id: 'rolling-overview', label: 'Rolling: Ringkasan', icon: Armchair },
-    { id: 'rolling-layout', label: 'Rolling: Tata Letak', icon: Grid3x3 },
-    { id: 'rolling-students', label: 'Rolling: Siswa', icon: UserCheck },
-    { id: 'rolling-seating', label: 'Rolling: Denah & Reroll', icon: Armchair },
-    { id: 'rolling-history', label: 'Rolling: Riwayat', icon: HistoryIcon },
-    { id: 'rolling-schedule', label: 'Rolling: Jadwal', icon: CalendarClock },
   ];
 
   const handleLogout = () => {
@@ -191,7 +177,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, section = 'web
             {activeTab === 'overview' && (
               <AdminOverview
                 metrics={metrics}
-                onTabChange={(tab) => setActiveTab(tab === 'rolling' ? 'rolling-overview' : tab)}
+                onTabChange={setActiveTab}
               />
             )}
             {activeTab === 'gallery' && <AdminGallery />}
@@ -200,14 +186,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate, section = 'web
             {activeTab === 'website' && <AdminWebsiteSettings />}
             {activeTab === 'security' && <AdminSecurity onLogout={handleLogout} />}
             {activeTab === 'audit' && <AdminAuditLogs />}
-            {isRollingTab && (
-              <RollingAdminPage
-                onNavigate={onNavigate}
-                embedded
-                tab={activeTab.replace('rolling-', '')}
-                onTabChange={(tab: string) => setActiveTab(`rolling-${tab}`)}
-              />
-            )}
           </div>
       </>
     </div>

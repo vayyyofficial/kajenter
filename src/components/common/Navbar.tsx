@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Menu, X, ArrowUpRight, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Menu, X, ArrowUpRight } from 'lucide-react';
 import { BRANDING } from '../../config/branding';
 import { lockScroll, unlockScroll } from '../../utils/scrollLock';
 
@@ -15,11 +15,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
   const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  // Rolling dropdown state (desktop hover/click menu and mobile accordion)
-  const [rollingMenuOpen, setRollingMenuOpen] = useState(false);
-  const [mobileRollingOpen, setMobileRollingOpen] = useState(false);
-  const rollingRef = useRef<HTMLLIElement>(null);
-  const rollingCloseTimer = useRef<number | null>(null);
 
   // Requirements #5, #6, #7: Navbar scroll animation listener
   useEffect(() => {
@@ -76,50 +71,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
     }
   }, [mobileMenuOpen]);
 
-  const clearRollingCloseTimer = useCallback(() => {
-    if (rollingCloseTimer.current !== null) {
-      window.clearTimeout(rollingCloseTimer.current);
-      rollingCloseTimer.current = null;
-    }
-  }, []);
-
-  // Close the desktop Rolling dropdown on outside click / Escape, and clean up timers
-  useEffect(() => {
-    if (!rollingMenuOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (rollingRef.current && !rollingRef.current.contains(e.target as Node)) {
-        setRollingMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setRollingMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [rollingMenuOpen]);
-
-  useEffect(() => clearRollingCloseTimer, [clearRollingCloseTimer]);
-
-  // Close the dropdown whenever the route changes or the layout switches to mobile
-  useEffect(() => {
-    setRollingMenuOpen(false);
-  }, [currentRoute]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth < 992) setRollingMenuOpen(false);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
   const handleNavClick = (routeOrPath: string) => {
     setMobileMenuOpen(false);
-    setRollingMenuOpen(false);
     onNavigate(routeOrPath);
   };
 
@@ -129,20 +82,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
     { id: 'galeri', path: '/galeri', label: t.nav.gallery },
     { id: 'anggota', path: '/anggota', label: t.nav.members },
   ];
-  const rollingItems = [
-    { id: 'rolling-seat', path: '/rolling-seat', label: t.nav.rollingSeat },
-    { id: 'rolling-kelompok', path: '/rolling-kelompok', label: t.nav.rollingKelompok },
-  ];
   const trailingLinks = [
     { id: 'contact', path: '/contact', label: t.nav.contact },
   ];
-  const isRollingActive = rollingItems.some((item) => item.id === currentRoute);
-
-  // Sync the mobile accordion with the active route whenever the drawer opens
-  const toggleMobileMenu = () => {
-    setMobileRollingOpen(isRollingActive);
-    setMobileMenuOpen((open) => !open);
-  };
+  const toggleMobileMenu = () => setMobileMenuOpen((open) => !open);
 
   const renderDesktopLink = (item: { id: string; path: string; label: string }) => {
     const isActive = currentRoute === item.id;
@@ -176,10 +119,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
     );
   };
 
-  const renderMobileLink = (
-    item: { id: string; path: string; label: string },
-    nested = false
-  ) => {
+  const renderMobileLink = (item: { id: string; path: string; label: string }) => {
     const isActive = currentRoute === item.id;
     return (
       <a
@@ -192,13 +132,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
         aria-current={isActive ? 'page' : undefined}
         style={{
           width: '100%',
-          padding: nested ? '0.7rem 1rem' : '0.85rem 1rem',
+          padding: '0.85rem 1rem',
           textAlign: 'left',
           borderRadius: 'var(--radius-md)',
           backgroundColor: isActive ? 'var(--primary-50)' : 'transparent',
           color: isActive ? 'var(--primary-700)' : 'var(--gray-800)',
           fontWeight: isActive ? 700 : 600,
-          fontSize: nested ? '0.95rem' : '1rem',
+          fontSize: '1rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -300,86 +240,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
           <nav className="navbar-desktop-nav" aria-label="Navigasi Utama Desktop">
             <ul className="nav-links" style={{ margin: 0, padding: 0, display: 'flex', gap: '0.25rem', listStyle: 'none' }}>
               {navLinks.map(renderDesktopLink)}
-
-              {/* Rolling dropdown: Rolling Seat + Rolling Groups */}
-              <li
-                ref={rollingRef}
-                className="nav-dropdown"
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse') {
-                    clearRollingCloseTimer();
-                    setRollingMenuOpen(true);
-                  }
-                }}
-                onPointerLeave={(e) => {
-                  if (e.pointerType === 'mouse') {
-                    clearRollingCloseTimer();
-                    rollingCloseTimer.current = window.setTimeout(() => setRollingMenuOpen(false), 140);
-                  }
-                }}
-              >
-                <button
-                  type="button"
-                  className={`nav-link nav-dropdown-trigger ${isRollingActive ? 'active' : ''}`}
-                  aria-haspopup="menu"
-                  aria-expanded={rollingMenuOpen}
-                  aria-controls="nav-rolling-menu"
-                  onClick={() => setRollingMenuOpen((open) => !open)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      setRollingMenuOpen(true);
-                    }
-                  }}
-                  style={{
-                    cursor: 'pointer',
-                    padding: '0.45rem 0.75rem',
-                    fontSize: '0.875rem',
-                    fontWeight: isRollingActive ? 700 : 600,
-                    color: isRollingActive ? 'var(--primary-600)' : 'var(--gray-700)',
-                    backgroundColor: isRollingActive ? 'var(--primary-50)' : 'transparent',
-                    borderRadius: 'var(--radius-full)',
-                    border: 'none',
-                    fontFamily: 'inherit',
-                    whiteSpace: 'nowrap',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                  }}
-                >
-                  <span>{t.nav.rolling}</span>
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    className={`nav-dropdown-chevron ${rollingMenuOpen ? 'open' : ''}`}
-                  />
-                </button>
-
-                {rollingMenuOpen && (
-                  <div className="nav-dropdown-panel-wrap">
-                    <div className="nav-dropdown-panel" id="nav-rolling-menu" role="menu" aria-label={t.nav.rolling}>
-                      {rollingItems.map((item) => {
-                        const isActive = currentRoute === item.id;
-                        return (
-                          <a
-                            key={item.id}
-                            href={item.path}
-                            role="menuitem"
-                            className={`nav-dropdown-item ${isActive ? 'active' : ''}`}
-                            aria-current={isActive ? 'page' : undefined}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              handleNavClick(item.path);
-                            }}
-                          >
-                            {item.label}
-                          </a>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </li>
 
               {trailingLinks.map(renderDesktopLink)}
             </ul>
@@ -503,57 +363,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
             </div>
 
             {navLinks.map((item) => renderMobileLink(item))}
-
-            {/* Rolling accordion: Rolling Seat + Rolling Groups */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setMobileRollingOpen((open) => !open)}
-                aria-expanded={mobileRollingOpen}
-                aria-controls="nav-rolling-mobile"
-                style={{
-                  width: '100%',
-                  padding: '0.85rem 1rem',
-                  textAlign: 'left',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: isRollingActive ? 'var(--primary-50)' : 'transparent',
-                  color: isRollingActive ? 'var(--primary-700)' : 'var(--gray-800)',
-                  fontWeight: isRollingActive ? 700 : 600,
-                  fontSize: '1rem',
-                  fontFamily: 'inherit',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  border: '1px solid',
-                  borderColor: isRollingActive ? 'var(--primary-200)' : 'transparent',
-                  cursor: 'pointer',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <span>{t.nav.rolling}</span>
-                <ChevronDown
-                  size={18}
-                  aria-hidden="true"
-                  className={`nav-dropdown-chevron ${mobileRollingOpen ? 'open' : ''}`}
-                />
-              </button>
-              {mobileRollingOpen && (
-                <div
-                  id="nav-rolling-mobile"
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.35rem',
-                    marginTop: '0.35rem',
-                    marginLeft: '0.75rem',
-                    paddingLeft: '0.6rem',
-                    borderLeft: '2px solid var(--primary-200)',
-                  }}
-                >
-                  {rollingItems.map((item) => renderMobileLink(item, true))}
-                </div>
-              )}
-            </div>
 
             {trailingLinks.map((item) => renderMobileLink(item))}
 

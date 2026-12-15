@@ -10,16 +10,6 @@ interface AdminLoginPageProps {
 
 function resolveSuccessPath(explicit?: string): string {
   if (explicit) return explicit;
-  if (typeof window === 'undefined') return '/admin';
-  const requestedRedirect = new URLSearchParams(window.location.search).get('redirect');
-  const path = window.location.pathname.toLowerCase();
-  if (
-    requestedRedirect === '/rolling-admin' ||
-    requestedRedirect === '/admin/rolling' ||
-    path.includes('rolling')
-  ) {
-    return '/admin/rolling';
-  }
   return '/admin';
 }
 
@@ -34,14 +24,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   successPath,
 }) => {
   const { t } = useLanguage();
-  const { isAdmin, verifyPassword, isLocked, lockoutRemainingMs, refreshLockoutStatus } = useAdmin();
+  const { isAdmin, verifyPassword, requestPasswordReset } = useAdmin();
   const redirectPath = resolveSuccessPath(successPath);
 
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -52,37 +42,36 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
   useEffect(() => {
     inputRef.current?.focus();
-    void refreshLockoutStatus();
-  }, [refreshLockoutStatus]);
-
-  useEffect(() => {
-    setLockoutSeconds(Math.ceil(lockoutRemainingMs / 1000));
-  }, [lockoutRemainingMs]);
-
-  useEffect(() => {
-    if (!isLocked || lockoutSeconds <= 0) return;
-    const timer = window.setInterval(() => setLockoutSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [isLocked, lockoutSeconds]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || isLocked || !password.trim()) return;
+    if (isSubmitting || !email.trim() || !password) return;
 
     setIsSubmitting(true);
     setErrorMsg(null);
 
-    const res = await verifyPassword(password);
+    const res = await verifyPassword(email, password);
     setIsSubmitting(false);
 
     if (res.success) {
       onNavigate(redirectPath);
     } else {
-      const suffix = !res.locked && res.attemptsLeft !== undefined ? ` Sisa percobaan: ${res.attemptsLeft}.` : '';
-      setErrorMsg((res.error || t.adminLogin.wrongPassword) + suffix);
+      setErrorMsg(res.error || t.adminLogin.wrongPassword);
       setPassword('');
       setTimeout(() => inputRef.current?.focus(), 100);
     }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!email.trim() || isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    const result = await requestPasswordReset(email);
+    setIsSubmitting(false);
+    setErrorMsg(result.success
+      ? 'Jika akun diizinkan tersedia, email pemulihan akan dikirim.'
+      : (result.error || 'Permintaan pemulihan tidak dapat diproses.'));
   };
 
   return (
@@ -164,13 +153,18 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
           </div>
         )}
 
-        {isLocked && (
-          <p role="status" style={{ color: 'var(--danger-text)', fontSize: '0.85rem', margin: '0 0 1rem', textAlign: 'center' }}>
-            Login dikunci. Coba lagi dalam {Math.floor(lockoutSeconds / 60)}:{String(lockoutSeconds % 60).padStart(2, '0')}.
-          </p>
-        )}
-
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <input
+            type="email"
+            placeholder="Email admin"
+            aria-label="Email admin"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={isSubmitting}
+            className="form-input"
+            autoComplete="username"
+            required
+          />
           <div style={{ position: 'relative' }}>
             <input
               ref={inputRef}
@@ -179,7 +173,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
               aria-label={t.adminLogin.passwordLabel}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              disabled={isSubmitting || isLocked}
+              disabled={isSubmitting}
               className="form-input"
               style={{
                 height: '46px',
@@ -194,7 +188,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              disabled={isSubmitting || isLocked}
+              disabled={isSubmitting}
               aria-label={showPassword ? t.adminLogin.hidePassword : t.adminLogin.showPassword}
               style={{
                 position: 'absolute',
@@ -215,6 +209,10 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             </button>
           </div>
 
+          <button type="button" className="btn btn-secondary" onClick={() => void handlePasswordReset()} disabled={isSubmitting || !email.trim()}>
+            Lupa Password?
+          </button>
+
           <div
             className="admin-login-actions"
             style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}
@@ -222,7 +220,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('/beranda')}
-              disabled={isSubmitting || isLocked}
+              disabled={isSubmitting}
               className="btn btn-secondary"
               style={{ height: '44px', fontWeight: 600, justifyContent: 'center', minWidth: 0 }}
             >
@@ -232,7 +230,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
             <button
               type="submit"
-              disabled={isSubmitting || isLocked || !password.trim()}
+              disabled={isSubmitting || !password || !email.trim()}
               className="btn btn-primary"
               style={{
                 height: '44px',

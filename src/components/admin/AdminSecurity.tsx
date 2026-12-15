@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { ShieldCheck, Lock, KeyRound, AlertCircle, CheckCircle2, LogOut } from 'lucide-react';
 import { useAdmin } from '../../context/AdminContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { api } from '../../services/api';
 
 export const AdminSecurity: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
-  const { changePassword, logout } = useAdmin();
+  const { updatePassword, logout } = useAdmin();
   const { addToast } = useNotifications();
   const { t, language } = useLanguage();
 
@@ -18,14 +17,6 @@ export const AdminSecurity: React.FC<{ onLogout?: () => void }> = ({ onLogout })
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [lastPasswordChange, setLastPasswordChange] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.admin.getSettings().then((res) => {
-      if (res.success && res.data.security.lastPasswordChange) {
-        setLastPasswordChange(res.data.security.lastPasswordChange);
-      }
-    }).catch(() => {});
-  }, []);
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,17 +33,17 @@ export const AdminSecurity: React.FC<{ onLogout?: () => void }> = ({ onLogout })
       return;
     }
 
-    if (newPassword.length < 10) {
+    if (newPassword.length < 12) {
       setErrorMsg(t.admin.passwordMinLength);
       return;
     }
 
     setIsSubmitting(true);
-    const res = await changePassword(currentPassword, newPassword, confirmPassword);
+    const res = await updatePassword(currentPassword, newPassword, confirmPassword);
     setIsSubmitting(false);
 
     if (res.success) {
-      addToast('success', res.message || t.admin.passwordChangedSuccess);
+      addToast('success', t.admin.passwordChangedSuccess);
       setSuccessMsg(t.admin.passwordChangedSuccess);
       setCurrentPassword('');
       setNewPassword('');
